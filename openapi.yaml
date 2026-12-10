@@ -1,0 +1,878 @@
+openapi: 3.0.3
+info:
+  title: ShotCheck API
+  version: 1.0.0
+  description: |
+    Backend contract for ShotCheck (Android client).
+    This contract defines auth, events and equipment endpoints.
+    Error responses follow a standardized ErrorResponse schema.
+
+servers:
+  - url: http://localhost:8080
+    description: Local
+  - url: ${RAILWAY_PUBLIC_URL}
+    description: Railway (set environment)
+
+tags:
+  - name: Auth
+  - name: Events
+  - name: Equipment
+
+security:
+  - bearerAuth: []
+
+paths:
+  /api/v1/auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new user
+      operationId: register
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: User registered (OTP verification pending)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Login with email and password
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/auth/verify-otp:
+    post:
+      tags: [Auth]
+      summary: Verify OTP code (registration/verification)
+      operationId: verifyOtp
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyOtpRequest'
+      responses:
+        '200':
+          description: OTP verified, token issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/auth/resend-otp:
+    post:
+      tags: [Auth]
+      summary: Resend OTP verification code
+      operationId: resendOtp
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResendOtpRequest'
+      responses:
+        '200':
+          description: OTP resent successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/auth/recover-password:
+    post:
+      tags: [Auth]
+      summary: Request password recovery OTP
+      operationId: recoverPassword
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecoverPasswordRequest'
+      responses:
+        '200':
+          description: Generic success response (no account enumeration)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Reset password using OTP code
+      operationId: resetPassword
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+      responses:
+        '200':
+          description: Password updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/events:
+    get:
+      tags: [Events]
+      summary: List events for the authenticated user
+      operationId: listEvents
+      responses:
+        '200':
+          description: List of events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EventResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Events]
+      summary: Create an event
+      operationId: createEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEventRequest'
+      responses:
+        '201':
+          description: Event created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/events/{eventId}:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      tags: [Events]
+      summary: Get event by ID
+      operationId: getEventById
+      responses:
+        '200':
+          description: Event
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      tags: [Events]
+      summary: Update event
+      operationId: updateEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateEventRequest'
+      responses:
+        '200':
+          description: Event updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [Events]
+      summary: Delete event
+      operationId: deleteEvent
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/equipment:
+    get:
+      tags: [Equipment]
+      summary: List equipment for the authenticated user
+      operationId: listEquipment
+      responses:
+        '200':
+          description: List of equipment
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EquipmentResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Equipment]
+      summary: Create equipment
+      operationId: createEquipment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEquipmentRequest'
+      responses:
+        '201':
+          description: Equipment created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EquipmentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/equipment/{equipmentId}:
+    parameters:
+      - $ref: '#/components/parameters/EquipmentId'
+    get:
+      tags: [Equipment]
+      summary: Get equipment by ID
+      operationId: getEquipmentById
+      responses:
+        '200':
+          description: Equipment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EquipmentResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      tags: [Equipment]
+      summary: Update equipment
+      operationId: updateEquipment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateEquipmentRequest'
+      responses:
+        '200':
+          description: Equipment updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EquipmentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [Equipment]
+      summary: Delete equipment
+      operationId: deleteEquipment
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    EventId:
+      name: eventId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    EquipmentId:
+      name: equipmentId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadRequest:
+      description: Validation or malformed request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            validation:
+              value:
+                timestamp: '2026-12-09T12:00:00Z'
+                status: 400
+                code: VALIDATION_ERROR
+                message: Request validation failed
+                path: /api/v1/auth/register
+                details:
+                  - field: email
+                    message: Email must be valid
+    Unauthorized:
+      description: Missing or invalid credentials/token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            timestamp: '2026-12-09T12:00:00Z'
+            status: 401
+            code: UNAUTHORIZED
+            message: Invalid credentials
+            path: /api/v1/auth/login
+    Forbidden:
+      description: Authenticated but not allowed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            timestamp: '2026-12-09T12:00:00Z'
+            status: 403
+            code: FORBIDDEN
+            message: Access denied
+            path: /api/v1/events/00000000-0000-0000-0000-000000000000
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            timestamp: '2026-12-09T12:00:00Z'
+            status: 404
+            code: NOT_FOUND
+            message: Event not found
+            path: /api/v1/events/00000000-0000-0000-0000-000000000000
+    Conflict:
+      description: Conflict (e.g. duplicated email)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            timestamp: '2026-12-09T12:00:00Z'
+            status: 409
+            code: CONFLICT
+            message: Email is already registered
+            path: /api/v1/auth/register
+    InternalError:
+      description: Unexpected server error (standardized)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            timestamp: '2026-12-09T12:00:00Z'
+            status: 500
+            code: INTERNAL_ERROR
+            message: Unexpected error. Please try again later.
+            path: /api/v1/events
+
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [timestamp, status, code, message, path]
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        status:
+          type: integer
+          example: 400
+        code:
+          type: string
+          example: VALIDATION_ERROR
+        message:
+          type: string
+        path:
+          type: string
+        details:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+
+    FieldError:
+      type: object
+      required: [field, message]
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+
+    MessageResponse:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+
+    UserRole:
+      type: string
+      enum: [ADMIN, MEMBER]
+
+    RegisterRequest:
+      type: object
+      required: [email, password, role, termsAccepted]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+        role:
+          $ref: '#/components/schemas/UserRole'
+        termsAccepted:
+          type: boolean
+          description: Must be true to register
+
+    RegisterResponse:
+      type: object
+      required: [userId, email, role, verified]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/UserRole'
+        verified:
+          type: boolean
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+
+    VerifyOtpRequest:
+      type: object
+      required: [email, code]
+      properties:
+        email:
+          type: string
+          format: email
+        code:
+          type: string
+          minLength: 6
+          maxLength: 6
+          description: 6-digit OTP code
+
+    RecoverPasswordRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+    ResendOtpRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+
+    ResetPasswordRequest:
+      type: object
+      required: [email, code, newPassword]
+      properties:
+        email:
+          type: string
+          format: email
+        code:
+          type: string
+          minLength: 6
+          maxLength: 6
+        newPassword:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+
+    AuthResponse:
+      type: object
+      required: [accessToken, tokenType, expiresInSeconds, userId, email, role]
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          example: Bearer
+        expiresInSeconds:
+          type: integer
+          format: int64
+        userId:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/UserRole'
+
+    ShotItemStatus:
+      type: string
+      enum: [PENDING, IN_PROGRESS, DONE]
+
+    ShotItemRequest:
+      type: object
+      required: [name]
+      properties:
+        id:
+          type: string
+          format: uuid
+          nullable: true
+        name:
+          type: string
+          maxLength: 120
+        status:
+          $ref: '#/components/schemas/ShotItemStatus'
+
+    ShotItemResponse:
+      type: object
+      required: [id, name, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          $ref: '#/components/schemas/ShotItemStatus'
+
+    CreateEventRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        eventDate:
+          type: string
+          format: date
+          nullable: true
+        eventTime:
+          type: string
+          format: time
+          nullable: true
+          example: '14:30:00'
+        equipmentType:
+          type: string
+          maxLength: 80
+          nullable: true
+        notes:
+          type: string
+          maxLength: 2000
+          nullable: true
+        shotItems:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShotItemRequest'
+
+    UpdateEventRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        eventDate:
+          type: string
+          format: date
+          nullable: true
+        eventTime:
+          type: string
+          format: time
+          nullable: true
+        equipmentType:
+          type: string
+          maxLength: 80
+          nullable: true
+        notes:
+          type: string
+          maxLength: 2000
+          nullable: true
+        shotItems:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShotItemRequest'
+
+    EventResponse:
+      type: object
+      required: [id, name, shotItems, totalItems, completedItems, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        eventDate:
+          type: string
+          format: date
+          nullable: true
+        eventTime:
+          type: string
+          format: time
+          nullable: true
+        equipmentType:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        shotItems:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShotItemResponse'
+        totalItems:
+          type: integer
+        completedItems:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    EquipmentStatus:
+      type: string
+      enum: [INCOMPLETE, IN_PROGRESS, READY]
+
+    CreateEquipmentRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        groupName:
+          type: string
+          maxLength: 120
+          nullable: true
+        description:
+          type: string
+          maxLength: 2000
+          nullable: true
+        quantity:
+          type: integer
+          minimum: 0
+          nullable: true
+        status:
+          $ref: '#/components/schemas/EquipmentStatus'
+        imageUrls:
+          type: array
+          items:
+            type: string
+            maxLength: 2048
+        locationLabel:
+          type: string
+          maxLength: 200
+          nullable: true
+
+    UpdateEquipmentRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        groupName:
+          type: string
+          maxLength: 120
+          nullable: true
+        description:
+          type: string
+          maxLength: 2000
+          nullable: true
+        quantity:
+          type: integer
+          minimum: 0
+          nullable: true
+        status:
+          $ref: '#/components/schemas/EquipmentStatus'
+        imageUrls:
+          type: array
+          items:
+            type: string
+            maxLength: 2048
+        locationLabel:
+          type: string
+          maxLength: 200
+          nullable: true
+
+    EquipmentResponse:
+      type: object
+      required: [id, name, status, imageUrls, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        groupName:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        quantity:
+          type: integer
+          nullable: true
+        status:
+          $ref: '#/components/schemas/EquipmentStatus'
+        imageUrls:
+          type: array
+          items:
+            type: string
+        locationLabel:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
